@@ -28,27 +28,27 @@
 
     Note: It appears that the output of `randombytes` may only be decremented some of the time.  I experienced a few anomalies, but as the value actually sent to the server is the important one, I didn't investigate further. This is only applicable if you are intercepting the data from `randombytes` and comparing it to `snonce`.
 
-6. Client generates a key pair (`pk` and `sk`) with `crypto_box_keypair`.
+6. Client generates a key pair (`publickey` and `privatekey`) with `crypto_box_keypair`.
 
-7. Client generates `nonce` with `blake2b` using `pk` and `serverkey`.
+7. Client generates `nonce` with `blake2b` using `publickey` and `serverkey`.
 
-8. Client generates a shared key (`s`) with `crypto_box_beforenm` using `sk` and `serverkey`.
+8. Client generates a shared key (`s`) with `crypto_box_beforenm` using `privatekey` and `serverkey`.
 
 9. Client sends `10101` packet encrypted with `crypto_box_afternm` using `s` and `nonce` to server.
 
-    It is prefixed with the 24 byte binary string from packet `20100` and `snonce` *before* encryption.
+    It is prefixed with the 24 byte binary string from packet `20100` and `snonce`(randombytes -1) *before* encryption.
 
-    It is prefixed with `pk` *after* encryption.
+    It is prefixed with `publickey` *after* encryption.
 
-10. Server reads `pk` from packet `10101`.
+10. Server reads `publickey` from packet `10101`.
 
-11. Server generates `nonce` with `blake2b` using `pk` and `serverkey`.
+11. Server generates `nonce` with `blake2b` using `publickey` and `serverkey`.
 
-12. Server generates a shared key (`s`) with `crypto_box_beforenm` using its private key and `pk`.
+12. Server generates a shared key (`s`) with `crypto_box_beforenm` using its private key and `publickey`.
 
 13. Server decrypts packet `10101` with `crypto_box_afternm_open` using `s` and `nonce`.
 
-14. Server reads `snonce` from packet `10101`.
+14. Server reads `snonce`(randombytes -1) from packet `10101`.
 
 15. Server generates a little-endian nonce (`rnonce`) using `randombytes`.
 
@@ -58,36 +58,36 @@
 
 17. Server generates a shared key (`k`) using the keypair from the previous step.
 
-18. Server generates `nonce` with `blake2b` using `snonce`, `pk`, and `serverkey`.
+18. Server generates `nonce` with `blake2b` using `snonce`(randombytes -1), `publickey`, and `serverkey`.
 
 19. Server sends `20104` packet encrypted with `crypto_box_afternm` using `s` and `nonce` to client.
 
-    It is prefixed with `rnonce` and `k` *before* encryption.
+    It is prefixed with `rnonce`(randombytes) and `k` *before* encryption.
 
-20. Client generates `nonce` with `blake2b` using `snonce`, `pk`, and `serverkey`.
+20. Client generates `nonce` with `blake2b` using `snonce`(randombytes -1), `publickey`, and `serverkey`.
 
-21. Client generates a shared key (`s`) with `crypto_box_beforenm` using `sk` and `serverkey`.
+21. Client generates a shared key (`s`) with `crypto_box_beforenm` using `privatekey` and `serverkey`.
 
 22. Client decrypts packet `20104` with `crypto_box_afternm_open` using `s` and `nonce`.
 
-23. Client reads `rnonce` and `k` from packet `20104`.
+23. Client reads `rnonce`(randombytes) and `k` from packet `20104`.
 
 24. For all subsequent client->server packets:
 
-    1. Both the client and server increment `snonce` by 2.
+    1. Both the client and server increment `snonce`(randombytes -1) by 2.
 
-        Reminder: `snonce` is little-endian.
+        Reminder: `snonce`(randombytes -1) is little-endian.
 
-    2. Client encrypts packet with `crypto_box_afternm` using `k` and `snonce`.
+    2. Client encrypts packet with `crypto_box_afternm` using `k` and `snonce`(randombytes -1).
 
-    3. Server decrypts packet with `crypto_box_afternm_open` using `k` and `snonce`.
+    3. Server decrypts packet with `crypto_box_afternm_open` using `k` and `snonce`(randombytes -1).
 
     For all subsequent server->client packets:
 
-    1. Both the client and server increment `rnonce` by 2.
+    1. Both the client and server increment `rnonce`(randombytes) by 2.
 
-        Reminder: `rnonce` is little-endian.
+        Reminder: `rnonce(randombytes)` is little-endian.
 
-    2. Server encrypts packet with `crypto_box_afternm` using `k` and `rnonce`.
+    2. Server encrypts packet with `crypto_box_afternm` using `k` and `rnonce`(randombytes).
 
-    3. Client decrypts packet with `crypto_box_afternm_open` using `k` and `rnonce`.
+    3. Client decrypts packet with `crypto_box_afternm_open` using `k` and `rnonce`(randombytes).
